@@ -56,7 +56,7 @@ func (detachedContextPolicy) Descriptor() resilience.PolicyDescriptor {
 
 func (detachedContextPolicy) Wrap(next resilience.Stage[string]) resilience.Stage[string] {
 	return func(_ context.Context, execution resilience.Execution, operation resilience.Operation[string]) resilience.Result[string] {
-		return next(context.Background(), execution, operation)
+		return next(context.Background(), execution, operation) //nolint:contextcheck // this fixture deliberately detaches the attempt context so the executor's rejection is tested.
 	}
 }
 
@@ -91,7 +91,7 @@ func (nilContextPolicy) Descriptor() resilience.PolicyDescriptor {
 
 func (nilContextPolicy) Wrap(next resilience.Stage[string]) resilience.Stage[string] {
 	return func(_ context.Context, execution resilience.Execution, operation resilience.Operation[string]) resilience.Result[string] {
-		return next(nil, execution, operation)
+		return next(nil, execution, operation) //nolint:contextcheck // this fixture deliberately passes a nil context so the executor's rejection is tested.
 	}
 }
 
@@ -104,7 +104,7 @@ func (cancelingDetachedPolicy) Descriptor() resilience.PolicyDescriptor {
 func (policy cancelingDetachedPolicy) Wrap(next resilience.Stage[string]) resilience.Stage[string] {
 	return func(_ context.Context, execution resilience.Execution, operation resilience.Operation[string]) resilience.Result[string] {
 		policy.cancel()
-		return next(context.Background(), execution, operation)
+		return next(context.Background(), execution, operation) //nolint:contextcheck // this fixture deliberately detaches the attempt context so the executor's rejection is tested.
 	}
 }
 
