@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Changed
+
+- List every `reflect.Kind` in the nil-dependency check for the Golib lint
+  floor. Validation results are unchanged.
+
 ### Documentation
 
 - Clarify explicit budget scope cleanup, lazy permit expiry versus physical
