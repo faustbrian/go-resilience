@@ -34,8 +34,9 @@ to 128 bytes; diagnostic constructors replace control or malformed bytes, while
 configuration constructors reject them.
 Events do not retain results or arbitrary errors. A timeline is caller-owned
 and bounded; modifying one result timeline cannot affect an executor or later
-call. `EventExecutionCanceled` records both caller cancellation and total
-deadline expiry, with the corresponding outcome kind as its bounded reason.
+call. `EventExecutionCanceled` records caller cancellation, total deadline
+expiry, and an attempt deadline that a policy set and passed through as the
+final outcome, with the corresponding outcome kind as its bounded reason.
 Observers receive the bounded timeline after execution settles, so callback
 latency cannot alter operation behavior or budget accounting.
 

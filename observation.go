@@ -21,7 +21,8 @@ const (
 	EventAttemptStarted EventKind = "attempt_started"
 	// EventAttemptCompleted identifies return from physical work.
 	EventAttemptCompleted EventKind = "attempt_completed"
-	// EventExecutionCanceled identifies caller cancellation of an execution.
+	// EventExecutionCanceled identifies an execution ending in cancellation or
+	// deadline, including a deadline a policy set on the attempt context.
 	EventExecutionCanceled EventKind = "execution_canceled"
 	// EventExecutionCompleted identifies the terminal logical outcome.
 	EventExecutionCompleted EventKind = "execution_completed"

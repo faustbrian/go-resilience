@@ -598,3 +598,62 @@ func TestExecutorKeepsOperationErrorsAsFailuresWhileContextIsLive(t *testing.T) 
 		}
 	}
 }
+
+type shortAttemptDeadlinePolicy struct {
+	timeout  time.Duration
+	received *resilience.OutcomeKind
+}
+
+func (shortAttemptDeadlinePolicy) Descriptor() resilience.PolicyDescriptor {
+	return resilience.PolicyDescriptor{ID: "short-attempt", Scope: resilience.ScopeAttempt}
+}
+
+func (policy shortAttemptDeadlinePolicy) Wrap(next resilience.Stage[int]) resilience.Stage[int] {
+	return func(ctx context.Context, execution resilience.Execution, operation resilience.Operation[int]) resilience.Result[int] {
+		attemptCtx, cancel := context.WithTimeout(ctx, policy.timeout)
+		defer cancel()
+		result := next(attemptCtx, execution, operation)
+		*policy.received = result.Outcome.Kind
+		return result
+	}
+}
+
+func TestExecutorClassifiesFromAttemptContextNotTotalContext(t *testing.T) {
+	t.Parallel()
+
+	var received resilience.OutcomeKind
+	executor, err := resilience.NewExecutor[int](shortAttemptDeadlinePolicy{timeout: time.Millisecond, received: &received})
+	if err != nil {
+		t.Fatalf("new executor: %v", err)
+	}
+	executor, err = executor.WithTimeline(16)
+	if err != nil {
+		t.Fatalf("with timeline: %v", err)
+	}
+	total, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	var returned error
+	result := executor.Execute(total, metadataFor(t, "attempt-deadline", "resource"), func(ctx context.Context, _ resilience.Attempt) (int, error) {
+		<-ctx.Done()
+		returned = fmt.Errorf("fetch: %w", ctx.Err())
+		return 0, returned
+	})
+	if total.Err() != nil {
+		t.Fatalf("total context ended: %v", total.Err())
+	}
+	if received != resilience.OutcomeDeadline {
+		t.Fatalf("policy received kind = %s, want %s", received, resilience.OutcomeDeadline)
+	}
+	if result.Err != returned || result.Outcome.Kind != resilience.OutcomeDeadline { //nolint:errorlint // The original operation error must be preserved by identity.
+		t.Fatalf("result kind = %s, original preserved = %v", result.Outcome.Kind, result.Err == returned) //nolint:errorlint // Same identity oracle.
+	}
+	var attemptCompleted *resilience.Event
+	for index := range result.Events {
+		if result.Events[index].Kind == resilience.EventAttemptCompleted {
+			attemptCompleted = &result.Events[index]
+		}
+	}
+	if attemptCompleted == nil || attemptCompleted.Reason != string(resilience.OutcomeDeadline) {
+		t.Fatalf("attempt completed event = %+v in %+v", attemptCompleted, result.Events)
+	}
+}

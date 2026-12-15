@@ -8,8 +8,12 @@
   `OutcomeCancellation` or `OutcomeDeadline`, using that context's own `Err`
   value, and emit `EventExecutionCanceled` for it. Wrapped context errors such
   as `fmt.Errorf("fetch: %w", ctx.Err())` or a cancelled `net/http` request
-  were reported as operation failures. `Result.Err` keeps the original error,
-  and `Failure` still classifies direct sentinels only.
+  were reported as operation failures. Custom policies and circuit breakers now
+  receive cancellation or deadline instead of operation failure for any error
+  returned after the attempt context ended, including errors unrelated to the
+  context. `Result.Err` keeps the original error, and `Failure` still
+  classifies direct sentinels only. No caller `Is` or `Unwrap` method is
+  invoked.
 - List every `reflect.Kind` in the nil-dependency check for the Golib lint
   floor. Validation results are unchanged.
 
