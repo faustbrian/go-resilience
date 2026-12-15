@@ -570,8 +570,7 @@ func TestExecutorClassifiesCanceledHTTPRequestAsCancellation(t *testing.T) {
 		returned = err
 		return 0, err
 	})
-	var urlErr *url.Error
-	if !errors.As(returned, &urlErr) {
+	if _, ok := errors.AsType[*url.Error](returned); !ok {
 		t.Fatalf("operation error = %T %v, want *url.Error", returned, returned)
 	}
 	if result.Err != returned || result.Outcome.Kind != resilience.OutcomeCancellation { //nolint:errorlint // The original operation error must be preserved by identity.
