@@ -3,6 +3,10 @@ package resilience_test
 import (
 	"context"
 	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
 	"strings"
 	"sync"
 	"testing"
@@ -468,5 +472,186 @@ func TestExecutorRejectsMismatchedBudgetMetadataBeforeOperation(t *testing.T) {
 	}
 	if err := scope.Close(); err != nil {
 		t.Fatalf("close scope: %v", err)
+	}
+}
+
+func TestExecutorClassifiesOperationErrorsAfterContextEnds(t *testing.T) {
+	t.Parallel()
+
+	operationErr := errors.New("operation")
+	for _, test := range []struct {
+		name     string
+		deadline bool
+		wrap     func(error) error
+		want     resilience.OutcomeKind
+	}{
+		{"direct canceled", false, func(err error) error { return err }, resilience.OutcomeCancellation},
+		{"wrapped canceled", false, func(err error) error { return fmt.Errorf("fetch: %w", err) }, resilience.OutcomeCancellation},
+		{"url error canceled", false, func(err error) error { return &url.Error{Op: "Get", URL: "https://example.invalid", Err: err} }, resilience.OutcomeCancellation},
+		{"unrelated after cancel", false, func(error) error { return operationErr }, resilience.OutcomeCancellation},
+		{"direct deadline", true, func(err error) error { return err }, resilience.OutcomeDeadline},
+		{"wrapped deadline", true, func(err error) error { return fmt.Errorf("fetch: %w", err) }, resilience.OutcomeDeadline},
+		{"joined deadline", true, func(err error) error { return errors.Join(operationErr, err) }, resilience.OutcomeDeadline},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			executor, err := resilience.NewExecutor[int]()
+			if err != nil {
+				t.Fatalf("new executor: %v", err)
+			}
+			executor, err = executor.WithTimeline(8)
+			if err != nil {
+				t.Fatalf("with timeline: %v", err)
+			}
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			if test.deadline {
+				ctx, cancel = context.WithTimeout(ctx, time.Millisecond)
+				defer cancel()
+			}
+			var returned error
+			result := executor.Execute(ctx, metadataFor(t, "classified", "resource"), func(ctx context.Context, _ resilience.Attempt) (int, error) {
+				if !test.deadline {
+					cancel()
+				}
+				<-ctx.Done()
+				returned = test.wrap(ctx.Err())
+				return 0, returned
+			})
+			if result.Err != returned || result.Outcome.Kind != test.want { //nolint:errorlint // The original operation error must be preserved by identity.
+				t.Fatalf("kind=%s want=%s original preserved=%v", result.Outcome.Kind, test.want, result.Err == returned) //nolint:errorlint // Same identity oracle.
+			}
+			if len(result.Events) != 5 || result.Events[3].Kind != resilience.EventExecutionCanceled || result.Events[3].Reason != string(test.want) {
+				t.Fatalf("events = %+v", result.Events)
+			}
+		})
+	}
+}
+
+func TestExecutorClassifiesCanceledHTTPRequestAsCancellation(t *testing.T) {
+	t.Parallel()
+
+	started := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, request *http.Request) {
+		close(started)
+		<-request.Context().Done()
+	}))
+	defer server.Close()
+	transport := &http.Transport{}
+	defer transport.CloseIdleConnections()
+	client := &http.Client{Transport: transport}
+
+	executor, err := resilience.NewExecutor[int]()
+	if err != nil {
+		t.Fatalf("new executor: %v", err)
+	}
+	executor, err = executor.WithTimeline(8)
+	if err != nil {
+		t.Fatalf("with timeline: %v", err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	var returned error
+	result := executor.Execute(ctx, metadataFor(t, "http", "resource"), func(ctx context.Context, _ resilience.Attempt) (int, error) {
+		request, err := http.NewRequestWithContext(ctx, http.MethodGet, server.URL, http.NoBody)
+		if err != nil {
+			return 0, err
+		}
+		go func() {
+			<-started
+			cancel()
+		}()
+		response, err := client.Do(request)
+		if response != nil {
+			_ = response.Body.Close()
+			return response.StatusCode, errors.New("request completed before cancellation")
+		}
+		returned = err
+		return 0, err
+	})
+	if _, ok := errors.AsType[*url.Error](returned); !ok {
+		t.Fatalf("operation error = %T %v, want *url.Error", returned, returned)
+	}
+	if result.Err != returned || result.Outcome.Kind != resilience.OutcomeCancellation { //nolint:errorlint // The original operation error must be preserved by identity.
+		t.Fatalf("kind=%s want=%s original preserved=%v", result.Outcome.Kind, resilience.OutcomeCancellation, result.Err == returned) //nolint:errorlint // Same identity oracle.
+	}
+	if len(result.Events) != 5 || result.Events[3].Kind != resilience.EventExecutionCanceled || result.Events[3].Reason != string(resilience.OutcomeCancellation) {
+		t.Fatalf("events = %+v", result.Events)
+	}
+}
+
+func TestExecutorKeepsOperationErrorsAsFailuresWhileContextIsLive(t *testing.T) {
+	t.Parallel()
+
+	executor, err := resilience.NewExecutor[int]()
+	if err != nil {
+		t.Fatalf("new executor: %v", err)
+	}
+	for _, returned := range []error{errors.New("operation"), fmt.Errorf("fetch: %w", context.Canceled), errors.Join(errors.New("operation"), context.DeadlineExceeded)} {
+		result := executor.Execute(context.Background(), metadataFor(t, "live", "resource"), func(context.Context, resilience.Attempt) (int, error) {
+			return 0, returned
+		})
+		if result.Err != returned || result.Outcome.Kind != resilience.OutcomeOperationFailure { //nolint:errorlint // The original operation error must be preserved by identity.
+			t.Fatalf("kind=%s want=%s", result.Outcome.Kind, resilience.OutcomeOperationFailure)
+		}
+	}
+}
+
+type shortAttemptDeadlinePolicy struct {
+	timeout  time.Duration
+	received *resilience.OutcomeKind
+}
+
+func (shortAttemptDeadlinePolicy) Descriptor() resilience.PolicyDescriptor {
+	return resilience.PolicyDescriptor{ID: "short-attempt", Scope: resilience.ScopeAttempt}
+}
+
+func (policy shortAttemptDeadlinePolicy) Wrap(next resilience.Stage[int]) resilience.Stage[int] {
+	return func(ctx context.Context, execution resilience.Execution, operation resilience.Operation[int]) resilience.Result[int] {
+		attemptCtx, cancel := context.WithTimeout(ctx, policy.timeout)
+		defer cancel()
+		result := next(attemptCtx, execution, operation)
+		*policy.received = result.Outcome.Kind
+		return result
+	}
+}
+
+func TestExecutorClassifiesFromAttemptContextNotTotalContext(t *testing.T) {
+	t.Parallel()
+
+	var received resilience.OutcomeKind
+	executor, err := resilience.NewExecutor[int](shortAttemptDeadlinePolicy{timeout: time.Millisecond, received: &received})
+	if err != nil {
+		t.Fatalf("new executor: %v", err)
+	}
+	executor, err = executor.WithTimeline(16)
+	if err != nil {
+		t.Fatalf("with timeline: %v", err)
+	}
+	total := t.Context()
+	var returned error
+	result := executor.Execute(total, metadataFor(t, "attempt-deadline", "resource"), func(ctx context.Context, _ resilience.Attempt) (int, error) {
+		<-ctx.Done()
+		returned = fmt.Errorf("fetch: %w", ctx.Err())
+		return 0, returned
+	})
+	if total.Err() != nil {
+		t.Fatalf("total context ended: %v", total.Err())
+	}
+	if received != resilience.OutcomeDeadline {
+		t.Fatalf("policy received kind = %s, want %s", received, resilience.OutcomeDeadline)
+	}
+	if result.Err != returned || result.Outcome.Kind != resilience.OutcomeDeadline { //nolint:errorlint // The original operation error must be preserved by identity.
+		t.Fatalf("result kind = %s, original preserved = %v", result.Outcome.Kind, result.Err == returned) //nolint:errorlint // Same identity oracle.
+	}
+	var attemptCompleted *resilience.Event
+	for index := range result.Events {
+		if result.Events[index].Kind == resilience.EventAttemptCompleted {
+			attemptCompleted = &result.Events[index]
+		}
+	}
+	if attemptCompleted == nil || attemptCompleted.Reason != string(resilience.OutcomeDeadline) {
+		t.Fatalf("attempt completed event = %+v in %+v", attemptCompleted, result.Events)
 	}
 }

@@ -157,18 +157,22 @@ type Result[T any] struct {
 }
 
 func resultFrom[T any](value T, err error, attempt Attempt) Result[T] {
-	kind := OutcomeSuccess
-	if err != nil {
-		switch { //nolint:staticcheck // Keep the direct-identity classification cases explicit, without traversing caller errors.
-		case err == context.Canceled: //nolint:errorlint // Wrapped or joined cancellation remains an operation failure; do not invoke caller Is or Unwrap hooks.
-			kind = OutcomeCancellation
-		case err == context.DeadlineExceeded: //nolint:errorlint // Only this direct standard sentinel qualifies; do not traverse caller errors.
-			kind = OutcomeDeadline
-		default:
-			kind = OutcomeOperationFailure
-		}
+	return Result[T]{Value: value, Err: err, Outcome: Outcome{Kind: errorKind(err), Attempt: attempt}}
+}
+
+// errorKind classifies err by direct identity only, so caller Is and Unwrap
+// methods are never invoked.
+func errorKind(err error) OutcomeKind {
+	switch { //nolint:staticcheck // Keep the direct-identity classification cases explicit, without traversing caller errors.
+	case err == nil:
+		return OutcomeSuccess
+	case err == context.Canceled: //nolint:errorlint // Wrapped or joined cancellation remains an operation failure; do not invoke caller Is or Unwrap hooks.
+		return OutcomeCancellation
+	case err == context.DeadlineExceeded: //nolint:errorlint // Only this direct standard sentinel qualifies; do not traverse caller errors.
+		return OutcomeDeadline
+	default:
+		return OutcomeOperationFailure
 	}
-	return Result[T]{Value: value, Err: err, Outcome: Outcome{Kind: kind, Attempt: attempt}}
 }
 
 // Success constructs a successful policy result without validating attempt.
@@ -179,7 +183,9 @@ func Success[T any](value T, attempt Attempt) Result[T] {
 // Failure preserves value and err without invoking error methods. Only direct
 // context.Canceled and context.DeadlineExceeded classify as cancellation and
 // deadline; wrappers and joined errors classify as operation failure. A nil err
-// yields success. The attempt is not validated here.
+// yields success. The attempt is not validated here. Executor.Execute applies
+// one further rule that Failure cannot: an operation error returned after the
+// attempt context ended is classified from that context's Err value.
 func Failure[T any](value T, err error, attempt Attempt) Result[T] {
 	return resultFrom(value, err, attempt)
 }

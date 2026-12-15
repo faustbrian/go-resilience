@@ -5,7 +5,9 @@
 The published v2.0.0 contract uses `github.com/faustbrian/go-resilience/v2`.
 Migrate imports to `/v2`,
 set `BudgetConfig.MaxScopes` when the default is not appropriate, and verify
-that wrapped context and budget errors use direct-only v2 classification.
+that wrapped context and budget errors use direct-only v2 classification,
+except that `Executor.Execute` classifies an operation error returned after the
+attempt context ended from that context's `Err` value (v2.2.0).
 Configured metadata and policy identities must contain printable text;
 diagnostic error and event constructors sanitize control and malformed bytes.
 

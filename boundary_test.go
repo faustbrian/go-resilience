@@ -117,6 +117,19 @@ func TestExecutorDoesNotInvokeUntrustedErrorClassifiers(t *testing.T) {
 	if reason := resilience.RejectionReasonOf(hostileClassifierError{}); reason != "" {
 		t.Fatalf("rejection reason = %q", reason)
 	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	result = executor.Execute(ctx, metadataFor(t, "hostile-canceled", "resource"), func(context.Context, resilience.Attempt) (int, error) {
+		cancel()
+		return 0, hostileClassifierError{}
+	})
+	if result.Outcome.Kind != resilience.OutcomeCancellation {
+		t.Fatalf("outcome after cancel = %s", result.Outcome.Kind)
+	}
+	if _, ok := result.Err.(hostileClassifierError); !ok { //nolint:errorlint // The original operation error must be preserved without traversal.
+		t.Fatalf("error = %T", result.Err)
+	}
 }
 
 func TestBudgetStartAndAcquireValidateCallerBoundaries(t *testing.T) {
