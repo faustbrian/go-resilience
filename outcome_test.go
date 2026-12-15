@@ -632,8 +632,12 @@ func TestExecutorClassifiesFromAttemptContextNotTotalContext(t *testing.T) {
 	total := t.Context()
 	var returned error
 	result := executor.Execute(total, metadataFor(t, "attempt-deadline", "resource"), func(ctx context.Context, _ resilience.Attempt) (int, error) {
-		<-ctx.Done()
-		returned = fmt.Errorf("fetch: %w", ctx.Err())
+		select {
+		case <-ctx.Done():
+			returned = fmt.Errorf("fetch: %w", ctx.Err())
+		case <-time.After(2 * time.Second):
+			returned = errors.New("attempt context did not end")
+		}
 		return 0, returned
 	})
 	if total.Err() != nil {
