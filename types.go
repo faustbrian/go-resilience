@@ -183,7 +183,9 @@ func Success[T any](value T, attempt Attempt) Result[T] {
 // Failure preserves value and err without invoking error methods. Only direct
 // context.Canceled and context.DeadlineExceeded classify as cancellation and
 // deadline; wrappers and joined errors classify as operation failure. A nil err
-// yields success. The attempt is not validated here.
+// yields success. The attempt is not validated here. Executor.Execute applies
+// one further rule that Failure cannot: an operation error returned after the
+// attempt context ended is classified from that context's Err value.
 func Failure[T any](value T, err error, attempt Attempt) Result[T] {
 	return resultFrom(value, err, attempt)
 }

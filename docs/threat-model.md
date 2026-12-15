@@ -41,7 +41,8 @@ policy boundary, not fail-closed attachment enforcement.
 V2 classifies only direct context sentinels and direct budget rejections.
 Wrapped/joined errors remain preserved but classify as operation failure
 unless the executor's attempt context had already ended, in which case the
-outcome comes from that context's `Err` value, not the operation error;
+outcome comes from that context's `Err` value, not the operation error, and no
+caller `Is` or `Unwrap` method is invoked;
 `RejectionReasonOf` does not traverse wrappers. Package-created diagnostic
 identifiers are bounded and sanitized, but arbitrary operation errors and
 operation panics remain caller-owned. Callers invoking preserved error methods

@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"strings"
 	"sync"
@@ -527,14 +529,67 @@ func TestExecutorClassifiesOperationErrorsAfterContextEnds(t *testing.T) {
 	}
 }
 
-func TestExecutorKeepsWrappedContextErrorsAsFailuresWhileContextIsLive(t *testing.T) {
+func TestExecutorClassifiesCanceledHTTPRequestAsCancellation(t *testing.T) {
+	t.Parallel()
+
+	started := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, request *http.Request) {
+		close(started)
+		<-request.Context().Done()
+	}))
+	defer server.Close()
+	transport := &http.Transport{}
+	defer transport.CloseIdleConnections()
+	client := &http.Client{Transport: transport}
+
+	executor, err := resilience.NewExecutor[int]()
+	if err != nil {
+		t.Fatalf("new executor: %v", err)
+	}
+	executor, err = executor.WithTimeline(8)
+	if err != nil {
+		t.Fatalf("with timeline: %v", err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	var returned error
+	result := executor.Execute(ctx, metadataFor(t, "http", "resource"), func(ctx context.Context, _ resilience.Attempt) (int, error) {
+		request, err := http.NewRequestWithContext(ctx, http.MethodGet, server.URL, http.NoBody)
+		if err != nil {
+			return 0, err
+		}
+		go func() {
+			<-started
+			cancel()
+		}()
+		response, err := client.Do(request)
+		if response != nil {
+			_ = response.Body.Close()
+			return response.StatusCode, errors.New("request completed before cancellation")
+		}
+		returned = err
+		return 0, err
+	})
+	var urlErr *url.Error
+	if !errors.As(returned, &urlErr) {
+		t.Fatalf("operation error = %T %v, want *url.Error", returned, returned)
+	}
+	if result.Err != returned || result.Outcome.Kind != resilience.OutcomeCancellation { //nolint:errorlint // The original operation error must be preserved by identity.
+		t.Fatalf("kind=%s want=%s original preserved=%v", result.Outcome.Kind, resilience.OutcomeCancellation, result.Err == returned) //nolint:errorlint // Same identity oracle.
+	}
+	if len(result.Events) != 5 || result.Events[3].Kind != resilience.EventExecutionCanceled || result.Events[3].Reason != string(resilience.OutcomeCancellation) {
+		t.Fatalf("events = %+v", result.Events)
+	}
+}
+
+func TestExecutorKeepsOperationErrorsAsFailuresWhileContextIsLive(t *testing.T) {
 	t.Parallel()
 
 	executor, err := resilience.NewExecutor[int]()
 	if err != nil {
 		t.Fatalf("new executor: %v", err)
 	}
-	for _, returned := range []error{fmt.Errorf("fetch: %w", context.Canceled), errors.Join(errors.New("operation"), context.DeadlineExceeded)} {
+	for _, returned := range []error{errors.New("operation"), fmt.Errorf("fetch: %w", context.Canceled), errors.Join(errors.New("operation"), context.DeadlineExceeded)} {
 		result := executor.Execute(context.Background(), metadataFor(t, "live", "resource"), func(context.Context, resilience.Attempt) (int, error) {
 			return 0, returned
 		})

@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-### Fixed
+### Changed
 
 - Classify an operation error returned after the attempt context ended as
   `OutcomeCancellation` or `OutcomeDeadline`, using that context's own `Err`
@@ -10,9 +10,6 @@
   as `fmt.Errorf("fetch: %w", ctx.Err())` or a cancelled `net/http` request
   were reported as operation failures. `Result.Err` keeps the original error,
   and `Failure` still classifies direct sentinels only.
-
-### Changed
-
 - List every `reflect.Kind` in the nil-dependency check for the Golib lint
   floor. Validation results are unchanged.
 
