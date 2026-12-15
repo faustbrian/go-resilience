@@ -655,3 +655,28 @@ func TestExecutorClassifiesFromAttemptContextNotTotalContext(t *testing.T) {
 		t.Fatalf("attempt completed event = %+v in %+v", attemptCompleted, result.Events)
 	}
 }
+
+func TestExecutorHonorsPolicyProposedAttemptDeadline(t *testing.T) {
+	t.Parallel()
+
+	var received resilience.OutcomeKind
+	executor, err := resilience.NewExecutor[int](shortAttemptDeadlinePolicy{timeout: 10 * time.Millisecond, received: &received})
+	if err != nil {
+		t.Fatalf("new executor: %v", err)
+	}
+	errAttemptNotBounded := errors.New("attempt context did not end")
+	result := executor.Execute(t.Context(), metadataFor(t, "proposed-deadline", "resource"), func(ctx context.Context, _ resilience.Attempt) (int, error) {
+		select {
+		case <-ctx.Done():
+			return 0, ctx.Err()
+		case <-time.After(2 * time.Second):
+			return 0, errAttemptNotBounded
+		}
+	})
+	if errors.Is(result.Err, errAttemptNotBounded) {
+		t.Fatal("the operation did not receive the policy-proposed attempt deadline")
+	}
+	if !errors.Is(result.Err, context.DeadlineExceeded) || result.Outcome.Kind != resilience.OutcomeDeadline || received != resilience.OutcomeDeadline {
+		t.Fatalf("result = %+v, policy received %s", result, received)
+	}
+}
