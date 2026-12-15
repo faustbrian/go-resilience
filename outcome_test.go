@@ -629,8 +629,7 @@ func TestExecutorClassifiesFromAttemptContextNotTotalContext(t *testing.T) {
 	if err != nil {
 		t.Fatalf("with timeline: %v", err)
 	}
-	total, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	total := t.Context()
 	var returned error
 	result := executor.Execute(total, metadataFor(t, "attempt-deadline", "resource"), func(ctx context.Context, _ resilience.Attempt) (int, error) {
 		<-ctx.Done()
