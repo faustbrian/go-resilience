@@ -45,7 +45,8 @@ repeatability.
 
 V2 classifies context sentinels and budget rejection details only when they are
 direct values. It preserves wrapped operation errors without invoking arbitrary
-error traversal methods.
+error traversal methods. An operation error returned after the attempt context
+ended is classified from that context's `Err` value instead.
 
 Choose the next guide in the [documentation index](README.md)
 or return to the [repository entry](../README.md) for installation and ownership.

@@ -254,6 +254,9 @@ func (executor Executor[T]) Policies() []PolicyDescriptor {
 // An already-canceled context returns without invoking work. The terminal stage
 // constrains a policy-proposed context to the caller's total deadline/cancellation,
 // but does not force uncooperative work to return or replace a late success.
+// An operation error returned after the attempt context ended is classified as
+// cancellation or deadline from that context's Err value; Result.Err remains the
+// operation's original error.
 //
 // A scope attached to the terminal context must match metadata; each such
 // invocation acquires and completes its own permit, including on panic. Policies
@@ -355,7 +358,15 @@ func terminalStage[T any](ctx context.Context, execution Execution, operation Op
 		defer func() { _ = permit.Complete() }()
 	}
 	value, err := operation(ctx, execution.Attempt)
-	return resultFrom(value, err, execution.Attempt)
+	result = resultFrom(value, err, execution.Attempt)
+	if result.Outcome.Kind == OutcomeOperationFailure {
+		// A failure returned after the attempt context ended is classified from
+		// that context's own error, so caller error methods are never invoked.
+		if kind := errorKind(ctx.Err()); kind == OutcomeCancellation || kind == OutcomeDeadline {
+			result.Outcome.Kind = kind
+		}
+	}
+	return result
 }
 
 func constrainContext(total, proposed context.Context) (context.Context, func()) {

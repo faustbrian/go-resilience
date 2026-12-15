@@ -180,6 +180,8 @@ and reason identifiers.
 
 V2 classifies only direct context sentinels and direct budget rejection values.
 It never invokes arbitrary `Is` or `As` methods while determining an outcome.
+An operation error returned after the attempt context ended is classified as
+cancellation or deadline from that context's own `Err` value.
 
 ## Diagnostics
 

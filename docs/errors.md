@@ -23,7 +23,10 @@ V2 outcome classification compares only direct `context.Canceled` and
 `*BudgetRejectionError`. These rules prevent arbitrary, cyclic, panicking, or
 blocking error methods from executing inside the library. Wrapped operation
 errors remain preserved as `Result.Err` but are classified as operation
-failures.
+failures, except that `Executor.Execute` classifies an operation error returned
+after the attempt context ended from that context's own `Err` value. A wrapped
+`ctx.Err()` or a cancelled `net/http` call then reports cancellation or
+deadline.
 
 Events identify execution, policy, admission, attempt, cancellation, and
 completion transitions. Identity and reason strings are printable and bounded
