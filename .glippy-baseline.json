@@ -1,0 +1,96 @@
+{
+  "schema_version": 2,
+  "entries": [
+    {
+      "rule_id": "error-type-assertion",
+      "path": "budget.go",
+      "message_key": "error-type-assertion",
+      "source_fingerprint": "446fdc43c48559e2eb9f709aa9796beb40737537bf23b7c1f82fb12b2fc698b2",
+      "count": 1
+    },
+    {
+      "rule_id": "resource-not-closed",
+      "path": "budget.go",
+      "message_key": "resource-not-closed",
+      "source_fingerprint": "c50c4916b18e33cfa9abcca240a37dc739caf271d49cbb53d9f7c4d85a659080",
+      "count": 1
+    },
+    {
+      "rule_id": "resource-not-closed",
+      "path": "budget_internal_test.go",
+      "message_key": "resource-not-closed",
+      "source_fingerprint": "1ffdee8a3c8813720d34704c687d2a4276f6e29bc0fac649e8fb5daaac791dc6",
+      "count": 1
+    },
+    {
+      "rule_id": "resource-not-closed",
+      "path": "budget_internal_test.go",
+      "message_key": "resource-not-closed",
+      "source_fingerprint": "827511dd967d2e3780c26c97fc10e6846b9f3ce4c8f005e30d4b51b967bb09a4",
+      "count": 1
+    },
+    {
+      "rule_id": "resource-not-closed",
+      "path": "budget_test.go",
+      "message_key": "resource-not-closed",
+      "source_fingerprint": "323b2a3ffd3779fb024383aa053e795a6f781fd7850983aaae5d4416134d2a21",
+      "count": 1
+    },
+    {
+      "rule_id": "resource-not-closed",
+      "path": "budget_test.go",
+      "message_key": "resource-not-closed",
+      "source_fingerprint": "f3e59427ec20fade633c31b294f885440f5aa29ca6cee8278f748113face4465",
+      "count": 1
+    },
+    {
+      "rule_id": "nil-flow",
+      "path": "executor.go",
+      "message_key": "nil-field-access",
+      "source_fingerprint": "5e15dd700aa318c4a138ee4aa7ad0488805d6dc03d42adae2bfbd3d02ece629e",
+      "count": 1
+    },
+    {
+      "rule_id": "resource-not-closed",
+      "path": "kubernetes_test.go",
+      "message_key": "resource-not-closed",
+      "source_fingerprint": "0e10c338f1a3922666310dd91630918d7718b309e634c73a4e34bf78e65e8251",
+      "count": 1
+    },
+    {
+      "rule_id": "resource-not-closed",
+      "path": "kubernetes_test.go",
+      "message_key": "resource-not-closed",
+      "source_fingerprint": "51fc1ca03206d69028a9e820732bf525d40f747b7accb7208786f8e4b64eacc9",
+      "count": 1
+    },
+    {
+      "rule_id": "resource-not-closed",
+      "path": "kubernetes_test.go",
+      "message_key": "resource-not-closed",
+      "source_fingerprint": "6e83ff79e8fec98d5246ea2829dab5f5a5439fe143f93a7fa24d096249a27e32",
+      "count": 1
+    },
+    {
+      "rule_id": "resource-not-closed",
+      "path": "security_boundaries_test.go",
+      "message_key": "resource-not-closed",
+      "source_fingerprint": "4c20338e1830bcf6d054db20def3edb498ca2bbc53b94c7d744ecfd86cf708be",
+      "count": 1
+    },
+    {
+      "rule_id": "sentinel-error-comparison",
+      "path": "types.go",
+      "message_key": "sentinel-comparison",
+      "source_fingerprint": "13ac619e1104ccfa2696e5f3ee4acb3bc1337e851acf1b33cb0d3d989165d923",
+      "count": 1
+    },
+    {
+      "rule_id": "sentinel-error-comparison",
+      "path": "types.go",
+      "message_key": "sentinel-comparison",
+      "source_fingerprint": "186e7c52cd867346c4a70ce553442f766ab743a8e29615ec47afd4a5e9ec1710",
+      "count": 1
+    }
+  ]
+}
