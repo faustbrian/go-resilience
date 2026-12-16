@@ -44,6 +44,27 @@
       "count": 1
     },
     {
+      "rule_id": "context/no-stored-context",
+      "path": "executor.go",
+      "message_key": "nostoredcontext",
+      "source_fingerprint": "8913876fe21cfdaf0177cd1f0e49b12a1c3241a1a089a924cfea3aa966cebbfc",
+      "count": 1
+    },
+    {
+      "rule_id": "lifecycle/no-process-control",
+      "path": "executor.go",
+      "message_key": "noprocesscontrol",
+      "source_fingerprint": "279595f1d329a675d1388a5686ae1d363eda1153f602f5f99983792924780e9d",
+      "count": 1
+    },
+    {
+      "rule_id": "lifecycle/no-process-control",
+      "path": "executor.go",
+      "message_key": "noprocesscontrol",
+      "source_fingerprint": "f84c8df484c95e38659939a169fa73876c7c9f7f62e578f0d7b9d1e4a158671c",
+      "count": 1
+    },
+    {
       "rule_id": "nil-flow",
       "path": "executor.go",
       "message_key": "nil-field-access",
