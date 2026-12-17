@@ -23,8 +23,8 @@ The current source tree defines the v2 contract; public tags and releases,
 not the presence of source, establish publication. CI compares each pull
 request's exported API with its base using apidiff. Historical consumers in
 go-bulkhead, go-concurrency-limit, go-fault-injection, go-hedge, go-retry,
-go-service, and go-library-tools using v1 retain that distinct identity. V2 publication and
-consumer migration evidence are release blockers; sibling `replace`
+go-service, and go-library-tools using v1 retain that distinct identity. V2
+publication and consumer migration evidence are release blockers; sibling `replace`
 directives are prohibited. A focused executor's module major alone does not
 establish compatibility with Resilience v2: its admission implementation must
 consume the v2 context protocol. See [migration](docs/migration.md).
