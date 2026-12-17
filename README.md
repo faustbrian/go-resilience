@@ -2,8 +2,6 @@
 
 [![CI](https://github.com/faustbrian/go-resilience/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/faustbrian/go-resilience/actions/workflows/ci.yml)
 [![CodeQL](https://img.shields.io/badge/CodeQL-required-blue)](https://github.com/faustbrian/go-resilience/actions/workflows/ci.yml)
-[![Coverage](https://img.shields.io/badge/coverage-risk_selected-blue)](CONTRIBUTING.md#verification)
-[![Mutation](https://img.shields.io/badge/mutation-optional_local%2Fselected_scheduled-blue)](CONTRIBUTING.md#verification)
 [![Documentation](https://img.shields.io/badge/docs-checked_in_CI-blue)](docs/)
 [![Go Reference](https://pkg.go.dev/badge/github.com/faustbrian/go-resilience/v2.svg)](https://pkg.go.dev/github.com/faustbrian/go-resilience/v2)
 [![Release](https://img.shields.io/github/v/release/faustbrian/go-resilience?sort=semver)](https://github.com/faustbrian/go-resilience/releases)
@@ -15,11 +13,6 @@ libraries. It provides deterministic generic policy composition,
 typed outcomes, caller-owned total deadlines, bounded observation, and one
 process-local work budget shared by retry and hedge. It does not hide a default
 policy stack or implement focused resilience algorithms.
-
-For the common construction, ownership, lifecycle, and package-selection
-vocabulary, see the versioned
-[Golib ecosystem index](https://github.com/faustbrian/go-library-tools/blob/v1.4.0/docs/ecosystem/README.md)
-and its [Resilience family](https://github.com/faustbrian/go-library-tools/blob/v1.4.0/docs/ecosystem/design-language.md#package-families-and-selection).
 
 The supported stable major is v2; see the
 [published releases](https://github.com/faustbrian/go-resilience/releases).
@@ -49,7 +42,7 @@ Resilience import does not migrate a v1-bound executor.
 
 The repository has no nested modules or public subpackages. Focused algorithms
 such as retry, hedge, circuit breaking, and concurrency limiting remain in
-their independently versioned Golib repositories.
+their independently versioned repositories.
 
 ## Quick start
 
@@ -211,8 +204,3 @@ credentials, tenant IDs, or caller-provided maps.
 ## Documentation navigation
 
 [Complete documentation map](docs/README.md#complete-documentation-map) · [Current source package map](docs/package-map.md)
-
-Use the [versioned ecosystem entry](https://github.com/faustbrian/go-library-tools/blob/v1.4.0/docs/ecosystem/README.md) for package
-selection. The [frozen compatibility cohort](https://github.com/faustbrian/go-library-tools/blob/v1.8.4/docs/ecosystem/compatibility-sets.md)
-is separate from current package releases and unpublished source changes.
-Adopting them does not silently update that cohort.
